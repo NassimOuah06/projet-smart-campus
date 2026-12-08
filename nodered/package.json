@@ -1,0 +1,7 @@
+{
+  "name": "smartcampus-nodered",
+  "version": "1.0.0",
+  "dependencies": {
+    "node-red-contrib-influxdb": "0.7.0"
+  }
+}

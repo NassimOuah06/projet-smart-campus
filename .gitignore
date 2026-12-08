@@ -1,0 +1,7 @@
+.env
+*.csv
+mosquitto/config/passwd
+mosquitto/data/*
+mosquitto/log/*
+nodered/data/*
+!nodered/data/flows.json
