@@ -5,3 +5,5 @@ mosquitto/data/*
 mosquitto/log/*
 nodered/data/*
 !nodered/data/flows.json
+!nodered/data/flows_cred.json
+!nodered/data/settings.js

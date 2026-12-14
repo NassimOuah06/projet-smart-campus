@@ -1,0 +1,8 @@
+# Contrôle d'accès par compte (moindre privilège)
+# Les capteurs simulés publient uniquement sur leurs sujets
+user capteur
+topic write campus/+/eclairage/+
+
+# Node-RED lit uniquement ces sujets
+user nodered
+topic read campus/+/eclairage/+
