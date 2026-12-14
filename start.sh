@@ -56,12 +56,16 @@ init_env() {
     # ses fichiers internes dans le dossier monté (sinon échec sous Linux si l'UID diffère)
     chmod a+rwX nodered/data 2>/dev/null || true
 
+    # --entrypoint sh : on court-circuite le script d'entrée de l'image, qui ferait
+    # un chown récursif du dossier monté (il n'appartiendrait plus à l'utilisateur).
+    # Seul passwd est attribué à l'utilisateur mosquitto, qui doit pouvoir le lire.
     echo -e "${VERT}[INFO] Génération du fichier de mots de passe Mosquitto (hashés)...${NC}"
     MSYS_NO_PATHCONV=1 docker run --rm \
         -e U1="$MQTT_USER_CAPTEUR" -e P1="$MQTT_PASS_CAPTEUR" \
         -e U2="$MQTT_USER_NODERED" -e P2="$MQTT_PASS_NODERED" \
-        -v "$(chemin_hote)/mosquitto/config:/mosquitto/config" "$MOSQUITTO_IMAGE" \
-        sh -c 'rm -f /mosquitto/config/passwd &&
+        -v "$(chemin_hote)/mosquitto/config:/mosquitto/config" \
+        --entrypoint sh "$MOSQUITTO_IMAGE" \
+        -c 'rm -f /mosquitto/config/passwd &&
                touch /mosquitto/config/passwd &&
                mosquitto_passwd -b /mosquitto/config/passwd "$U1" "$P1" &&
                mosquitto_passwd -b /mosquitto/config/passwd "$U2" "$P2" &&
