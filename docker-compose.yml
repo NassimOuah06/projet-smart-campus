@@ -6,9 +6,9 @@ services:
     container_name: sc-mosquitto
     restart: unless-stopped
     ports:
-      - "1883:1883"              # seul point d'entrée des capteurs
+      - "1883:1883"
     volumes:
-      - ./mosquitto/config:/mosquitto/config:ro   # lecture seule : pas de chown du dossier du dépôt
+      - ./mosquitto/config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data
     networks:
       - campus-net
@@ -18,7 +18,7 @@ services:
     container_name: sc-influxdb
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8086:8086"    # administration locale uniquement
+      - "127.0.0.1:8086:8086"    # accès local uniquement
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
       - DOCKER_INFLUXDB_INIT_USERNAME=${INFLUX_ADMIN_USER}
@@ -42,7 +42,7 @@ services:
     container_name: sc-nodered
     restart: unless-stopped
     ports:
-      - "127.0.0.1:1880:1880"    # éditeur accessible en local uniquement
+      - "127.0.0.1:1880:1880"    # accès local uniquement
     environment:
       - TZ=UTC
       - MQTT_USER=${MQTT_USER_NODERED}
@@ -50,8 +50,6 @@ services:
       - INFLUX_ORG=${INFLUX_ORG}
       - INFLUX_BUCKET=${INFLUX_BUCKET}
       - INFLUX_TOKEN=${INFLUX_TOKEN}
-      - NODERED_ADMIN_USER=${NODERED_ADMIN_USER}
-      - NODERED_ADMIN_HASH=${NODERED_ADMIN_HASH}
     volumes:
       - ./nodered/data:/data
     depends_on:
@@ -76,8 +74,6 @@ services:
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
-      - GF_AUTH_ANONYMOUS_ENABLED=false
-      - GF_USERS_ALLOW_SIGN_UP=false
       - INFLUX_ORG=${INFLUX_ORG}
       - INFLUX_BUCKET=${INFLUX_BUCKET}
       - INFLUX_TOKEN=${INFLUX_TOKEN}

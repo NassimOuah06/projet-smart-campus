@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// Test unitaire du nœud de détection Node-RED, exécuté hors Node-RED.
-// Usage : node tests/test_detection.js <donnees.csv> [graine]
-// Vérifie : 4 types d'alertes détectés, une seule alerte par situation,
-// horodatage d'origine conservé, rejet des messages invalides.
+// Test de la fonction de détection Node-RED. Usage : node tests/test_detection.js donnees.csv
 const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
@@ -33,7 +30,7 @@ for (const ligne of csv) {
     for (const a of sortie[1]) alertes.push(a.payload[1].type + " " + a.payload[1].luminaire + " " + new Date(a.payload[0].time / 1e6).toISOString());
 }
 
-// Deuxième rejeu du même fichier : les 4 alertes doivent être de nouveau émises
+// Second rejeu : les 4 alertes doivent revenir
 let alertes2 = 0;
 for (const ligne of csv) {
     const v = ligne.split(",");
@@ -45,7 +42,7 @@ for (const ligne of csv) {
 }
 assert.strictEqual(alertes2, 4, "le second rejeu doit redéclencher les 4 alertes");
 
-// Message invalide : doit être rejeté
+// Message invalide : rejeté
 assert.strictEqual(fonction({ payload: { luminaire: "x" }, topic: "test" }, flow, node), null);
 assert.strictEqual(avertissements.length, 1);
 

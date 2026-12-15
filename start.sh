@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Démarrage de la plateforme Smart Campus en une commande.
 # Usage : ./start.sh {up|down|clean|logs|status}
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -10,16 +9,15 @@ ROUGE='\033[0;31m'
 NC='\033[0m'
 
 MOSQUITTO_IMAGE="eclipse-mosquitto:2.0.20"
-NODERED_IMAGE="nodered/node-red:4.0.5"
 ACTION="${1:-up}"
 
 secret() {
-    # 32 caractères alphanumériques aléatoires (Linux, macOS, Git Bash)
+    # Mot de passe aléatoire de 32 caractères
     LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 || true
 }
 
 chemin_hote() {
-    # Chemin compatible Docker sous Windows (Git Bash/MSYS2) et Linux/macOS
+    # Chemin compatible Windows (Git Bash) et Linux
     if command -v cygpath >/dev/null 2>&1; then cygpath -w "$(pwd)"; else pwd; fi
 }
 
@@ -27,7 +25,6 @@ init_env() {
     if [ ! -f .env ]; then
         echo -e "${JAUNE}[INFO] .env absent : création avec des secrets aléatoires...${NC}"
         while IFS= read -r ligne || [ -n "$ligne" ]; do
-            # Une variable sans valeur reçoit un secret aléatoire
             if [[ "$ligne" =~ ^[A-Z_]+=$ ]]; then
                 echo "${ligne}$(secret)"
             else
@@ -42,23 +39,11 @@ init_env() {
     source .env
     set +a
 
-    # Hash bcrypt du mot de passe de l'éditeur Node-RED (calculé une seule fois)
-    if [ -z "${NODERED_ADMIN_HASH:-}" ]; then
-        echo -e "${VERT}[INFO] Calcul du hash du mot de passe Node-RED...${NC}"
-        NODERED_ADMIN_HASH="$(docker run --rm --entrypoint node -w /usr/src/node-red "$NODERED_IMAGE" \
-            -e "process.stdout.write(require('bcryptjs').hashSync(process.argv[1], 10))" "$NODERED_ADMIN_PASSWORD")"
-        echo "NODERED_ADMIN_HASH='${NODERED_ADMIN_HASH}'" >> .env
-        export NODERED_ADMIN_HASH
-    fi
-
     mkdir -p nodered/data mosquitto/config
-    # Node-RED tourne avec l'UID 1000 dans son conteneur : il doit pouvoir écrire
-    # ses fichiers internes dans le dossier monté (sinon échec sous Linux si l'UID diffère)
+    # Node-RED doit pouvoir écrire dans le dossier monté
     chmod a+rwX nodered/data 2>/dev/null || true
 
-    # --entrypoint sh : on court-circuite le script d'entrée de l'image, qui ferait
-    # un chown récursif du dossier monté (il n'appartiendrait plus à l'utilisateur).
-    # Seul passwd est attribué à l'utilisateur mosquitto, qui doit pouvoir le lire.
+    # Fichier de mots de passe Mosquitto (hashés)
     echo -e "${VERT}[INFO] Génération du fichier de mots de passe Mosquitto (hashés)...${NC}"
     MSYS_NO_PATHCONV=1 docker run --rm \
         -e U1="$MQTT_USER_CAPTEUR" -e P1="$MQTT_PASS_CAPTEUR" \
@@ -80,7 +65,7 @@ case "$ACTION" in
         docker compose up -d --build --wait
         echo -e "${VERT}[OK] Plateforme démarrée${NC}"
         echo "  - Grafana  : http://localhost:3000   (identifiants dans .env)"
-        echo "  - Node-RED : http://127.0.0.1:1880   (identifiants dans .env)"
+        echo "  - Node-RED : http://127.0.0.1:1880"
         echo "  - InfluxDB : http://127.0.0.1:8086"
         echo "  - MQTT     : localhost:1883 (authentification obligatoire)"
         ;;

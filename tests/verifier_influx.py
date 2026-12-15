@@ -1,14 +1,6 @@
 #!/usr/bin/env python3
-"""Recette de bout en bout : vérifie le contenu d'InfluxDB après un rejeu.
-
-Contrôles :
-  - toutes les mesures du fichier rejoué sont présentes ;
-  - elles portent l'horodatage d'origine (premier et dernier instant identiques au fichier) ;
-  - les quatre types d'alertes du cas B ont été enregistrés.
-
-Usage (variables lues dans l'environnement, voir .env) :
-  python3 tests/verifier_influx.py --fichier donnees.csv [--url http://127.0.0.1:8086]
-"""
+"""Vérifie InfluxDB après un rejeu : nombre de mesures, horodatages, alertes.
+Usage : python3 tests/verifier_influx.py --fichier donnees.csv"""
 import argparse
 import csv
 import io

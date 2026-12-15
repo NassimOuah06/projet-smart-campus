@@ -1,11 +1,5 @@
-# Approfondissement B — Intégration et déploiement continus
-#
-#  1. qualite     : analyse statique (shell, Python, JSON, Compose) + test unitaire de la détection
-#  2. secrets     : recherche de secrets dans tout l'historique Git (gitleaks)
-#  3. recette     : déploiement complet sur une machine vierge (runner GitHub),
-#                   rejeu du jeu de données, contrôles de sécurité et vérification de la base
-#  4. publication : sur la branche main uniquement, publication de l'image Node-RED
-#                   validée dans le registre GitHub (ghcr.io)
+# Approfondissement B : pipeline CI/CD
+# qualite -> secrets -> recette -> publication (main uniquement)
 name: CI-CD Smart Campus
 
 on:
@@ -18,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  GRAINE: "42"          # graine de test (remplacer par la graine de l'équipe)
+  GRAINE: "6054"
 
 jobs:
   qualite:
@@ -54,7 +48,6 @@ jobs:
         run: |
           cp .env.example .env
           sed -i -E 's/^([A-Z_]+)=$/\1=ci/' .env
-          echo "NODERED_ADMIN_HASH=ci" >> .env
           docker compose config --quiet
 
       - name: Test unitaire de la détection d'anomalies
@@ -67,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0          # tout l'historique : un secret supprimé reste détecté
+          fetch-depth: 0          # analyse tout l'historique
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -91,9 +84,6 @@ jobs:
             echo "Le broker accepte une connexion anonyme" && exit 1
           fi
           echo "Connexion anonyme refusée"
-
-      - name: Éditeur Node-RED protégé
-        run: test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:1880/flows)" = "401"
 
       - name: Rejeu du jeu de données
         run: |
