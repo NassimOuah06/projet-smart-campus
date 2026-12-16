@@ -1,0 +1,139 @@
+# Approfondissement B : pipeline CI/CD
+# qualite -> secrets -> recette -> publication (main uniquement)
+name: CI-CD Smart Campus
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GRAINE: "6054"
+
+jobs:
+  qualite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Analyse du script de démarrage (shellcheck)
+        run: shellcheck start.sh
+
+      - name: Syntaxe des scripts Python
+        run: python -m py_compile scripts/*.py tests/*.py
+
+      - name: Validité des fichiers JSON versionnés (flux, tableau de bord)
+        run: |
+          for f in nodered/data/flows.json nodered/data/flows_cred.json grafana/dashboards/*.json; do
+            python -m json.tool "$f" > /dev/null && echo "OK $f"
+          done
+
+      - name: Versions d'images figées (aucune étiquette latest)
+        run: |
+          if grep -nE 'image: *[^:]+$|:latest' docker-compose.yml nodered/Dockerfile; then
+            echo "Image sans version fixée" && exit 1
+          fi
+
+      - name: Validation du fichier Compose
+        run: |
+          cp .env.example .env
+          sed -i -E 's/^([A-Z_]+)=$/\1=ci/' .env
+          docker compose config --quiet
+
+      - name: Test unitaire de la détection d'anomalies
+        run: |
+          python scripts/generer_donnees.py --cas eclairage --graine "$GRAINE" --sortie donnees.csv
+          node tests/test_detection.js donnees.csv
+
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # analyse tout l'historique
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  recette:
+    needs: [qualite, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Démarrage de la plateforme en une commande
+        run: ./start.sh up
+
+      - name: Accès anonyme au broker refusé
+        run: |
+          if docker exec sc-mosquitto mosquitto_pub -h localhost -t campus/z1/eclairage/test -m x; then
+            echo "Le broker accepte une connexion anonyme" && exit 1
+          fi
+          echo "Connexion anonyme refusée"
+
+      - name: Rejeu du jeu de données
+        run: |
+          pip install paho-mqtt==2.1.0
+          python scripts/generer_donnees.py --cas eclairage --graine "$GRAINE" --sortie donnees.csv
+          set -a; source .env; set +a
+          python scripts/rejeu.py --fichier donnees.csv --hote localhost --port 1883 \
+            --utilisateur "$MQTT_USER_CAPTEUR" --mot-de-passe "$MQTT_PASS_CAPTEUR" --vitesse 0
+          sleep 30
+
+      - name: Vérification de la base (mesures, horodatages, alertes)
+        run: |
+          set -a; source .env; set +a
+          python tests/verifier_influx.py --fichier donnees.csv
+
+      - name: Tableau de bord Grafana provisionné
+        run: |
+          set -a; source .env; set +a
+          curl -fs -u "$GRAFANA_ADMIN_USER:$GRAFANA_ADMIN_PASSWORD" \
+            http://localhost:3000/api/dashboards/uid/smart-campus-eclairage | python -c \
+            "import json,sys; d=json.load(sys.stdin)['dashboard']; print(d['title'], '-', len(d['panels']), 'panneaux')"
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Nettoyage
+        if: always()
+        run: ./start.sh clean
+
+  publication:
+    needs: recette
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Nom de l'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/nodered" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./nodered
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:1.0.0

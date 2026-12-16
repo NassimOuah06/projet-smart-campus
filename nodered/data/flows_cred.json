@@ -1,0 +1,9 @@
+{
+    "7904688d61bc6848": {
+        "user": "${MQTT_USER}",
+        "password": "${MQTT_PASS}"
+    },
+    "cdcff0f21ca5172f": {
+        "token": "${INFLUX_TOKEN}"
+    }
+}

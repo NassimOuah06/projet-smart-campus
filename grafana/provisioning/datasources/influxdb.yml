@@ -1,6 +1,7 @@
 apiVersion: 1
 datasources:
   - name: InfluxDB-SmartCampus
+    uid: influxdb-smartcampus
     type: influxdb
     access: proxy
     url: http://influxdb:8086
@@ -9,6 +10,5 @@ datasources:
       version: Flux
       organization: ${INFLUX_ORG}
       defaultBucket: ${INFLUX_BUCKET}
-      tlsSkipVerify: true
     secureJsonData:
       token: ${INFLUX_TOKEN}

@@ -1,3 +1,5 @@
+name: smart-campus
+
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.20
@@ -6,7 +8,7 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data
     networks:
       - campus-net
@@ -16,7 +18,7 @@ services:
     container_name: sc-influxdb
     restart: unless-stopped
     ports:
-      - "8086:8086"
+      - "127.0.0.1:8086:8086"    # accès local uniquement
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
       - DOCKER_INFLUXDB_INIT_USERNAME=${INFLUX_ADMIN_USER}
@@ -26,15 +28,21 @@ services:
       - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUX_TOKEN}
     volumes:
       - influxdb_data:/var/lib/influxdb2
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - campus-net
 
   nodered:
     build: ./nodered
+    image: smart-campus-nodered:1.0.0
     container_name: sc-nodered
     restart: unless-stopped
     ports:
-      - "1880:1880"
+      - "127.0.0.1:1880:1880"    # accès local uniquement
     environment:
       - TZ=UTC
       - MQTT_USER=${MQTT_USER_NODERED}
@@ -45,8 +53,15 @@ services:
     volumes:
       - ./nodered/data:/data
     depends_on:
-      - mosquitto
-      - influxdb
+      mosquitto:
+        condition: service_started
+      influxdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:1880/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - campus-net
 
@@ -63,10 +78,17 @@ services:
       - INFLUX_BUCKET=${INFLUX_BUCKET}
       - INFLUX_TOKEN=${INFLUX_TOKEN}
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     depends_on:
-      - influxdb
+      influxdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - campus-net
 

@@ -1,6 +1,5 @@
 FROM nodered/node-red:4.0.5
 
-COPY package.json /data/package.json
-WORKDIR /data
-RUN npm install --unsafe-perm --no-update-notifier --no-fund --only=production
+# Installé hors de /data, qui est remplacé par le volume monté
 WORKDIR /usr/src/node-red
+RUN npm install --no-update-notifier --no-fund --omit=dev node-red-contrib-influxdb@0.7.0
