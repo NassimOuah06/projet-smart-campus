@@ -25,6 +25,7 @@ init_env() {
     if [ ! -f .env ]; then
         echo -e "${JAUNE}[INFO] .env absent : création avec des secrets aléatoires...${NC}"
         while IFS= read -r ligne || [ -n "$ligne" ]; do
+            ligne="${ligne%$'\r'}" 
             if [[ "$ligne" =~ ^[A-Z_]+=$ ]]; then
                 echo "${ligne}$(secret)"
             else
